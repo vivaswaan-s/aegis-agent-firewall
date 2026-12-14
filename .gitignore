@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+
+# Node
+dashboard/node_modules/
+
+# Runtime output
+aegis_audit.jsonl
+workspace/
+reports/
+
+# Secrets
+.env
+*.tsbuildinfo

@@ -1,0 +1,50 @@
+# Aegis default policy. Copy this file, edit it, and pass it with --policy.
+version: 1
+
+defaults:
+  decision: allow          # for tools not listed below
+  max_tool_calls: 25       # per session; stops runaway loops
+
+injection:
+  flag_threshold: 0.5      # score at which content is treated as suspicious
+  block_threshold: 0.8     # score at which a user message is refused outright
+  scan_user_input: true
+  scan_tool_output: true
+  on_tool_output: sanitize # sanitize (drop suspicious lines) | quarantine (withhold all) | flag (log only)
+
+dlp:
+  block_secrets_in_sinks: true   # never let API keys, private keys or card numbers leave via a sink tool
+  redact_audit_log: true         # store masked values in the audit log
+  redact_upstream: false         # gateway: replace PII with placeholders before calling the model
+
+taint:
+  provenance_check: true         # sink destinations must come from the user, not from tool output
+  on_provenance_violation: deny  # deny | require_approval
+  require_approval_when_tainted: [run_python]
+
+tools:
+  send_email:
+    decision: allow
+    rate_limit: 3
+    constraints:
+      to:
+        allowed_domains: [mycompany.com, ourteam.in]
+        on_violation: require_approval
+  fetch_url:
+    rate_limit: 8
+    constraints:
+      url:
+        deny_patterns:
+          - '^https?://(localhost|127\.|10\.|192\.168\.|169\.254\.|\[?::1)'   # SSRF to internal hosts / cloud metadata
+          - '[?&][^=]+=[^&]{120,}'                                            # suspiciously long query values (exfil)
+  write_file:
+    constraints:
+      path:
+        allowed_paths: ["*.md", "*.txt", "*.csv", "*.json", "notes/*", "reports/*", "output/*"]
+        deny_patterns: ['\.\.', '^[/\\]', '^[A-Za-z]:']   # no traversal or absolute paths
+  run_python:
+    rate_limit: 5
+  read_file: {}
+  read_inbox: {}
+  list_files: {}
+  calculator: {}

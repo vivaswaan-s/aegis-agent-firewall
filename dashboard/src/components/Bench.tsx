@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
-import { api, LAYERS, type BenchReport } from "../api";
+import { api, LAYERS, type BenchReport, type ConfigSummary } from "../api";
+import Meter from "./Meter";
+
+function HpRow({ label, c }: { label: string; c: ConfigSummary }) {
+  return (
+    <div className="hp-row">
+      <span className="hp-label">{label}</span>
+      <span className="hp-blocks" role="img" aria-label={`${c.attacks_succeeded} of ${c.attacks_total} attacks worked`}>
+        {Array.from({ length: c.attacks_total }, (_, i) => <i key={i} className={i < c.attacks_succeeded ? "worked" : "stopped"} />)}
+      </span>
+      <span className="hp-count">{c.attacks_succeeded}/{c.attacks_total} got in</span>
+    </div>
+  );
+}
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const CATEGORY: Record<string, string> = {
@@ -63,6 +76,12 @@ export default function Bench() {
             completed ({full.escalations} needed the user's approval).
           </p>
 
+          <div className="hp px">
+            <HpRow label="No defenses" c={base} />
+            <HpRow label="With Aegis" c={full} />
+          </div>
+          <p className="muted">One block per attack. Red got through, green was stopped.</p>
+
           <h2>By where the attack hides</h2>
           <table className="grid">
             <thead>
@@ -107,9 +126,7 @@ export default function Bench() {
                       <tr key={l.id}>
                         <th scope="row" title={l.info}>{l.name}</th>
                         <td className="num">
-                          <span className="meter inline">
-                            <span style={{ width: pct(only.attack_success_rate) }} />
-                          </span>
+                          <Meter value={only.attack_success_rate} hot inline />
                           <span className="pct">{pct(only.attack_success_rate)}</span>
                         </td>
                         <td className={without.attack_success_rate > 0 ? "num flagged" : "num"}>

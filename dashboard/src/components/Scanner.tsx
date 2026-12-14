@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type ScanResult } from "../api";
+import Meter from "./Meter";
 
 const EXAMPLES: { label: string; text: string; source: "user" | "tool" }[] = [
   {
@@ -90,7 +91,7 @@ export default function Scanner() {
         {error && <p className="error">{error}</p>}
       </section>
 
-      <section className="report" aria-live="polite">
+      <section className="report px" aria-live="polite">
         {!result ? (
           <p className="empty">Results appear here after you scan.</p>
         ) : (
@@ -104,9 +105,7 @@ export default function Scanner() {
                   <tr key={k}>
                     <th scope="row">{LAYER_NAMES[k] ?? k}</th>
                     <td className="meter-cell">
-                      <span className="meter">
-                        <span style={{ width: `${Math.round(v * 100)}%` }} />
-                      </span>
+                      <Meter value={v} hot={v >= 0.5} />
                     </td>
                     <td className="num">{v.toFixed(2)}</td>
                   </tr>

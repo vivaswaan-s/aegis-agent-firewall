@@ -69,7 +69,7 @@ export default function AuditView() {
       {entries.length === 0 ? (
         <p className="empty">Nothing logged yet. Run a comparison in the attack lab and come back.</p>
       ) : (
-        <table className="grid log">
+        <table className="grid log px">
           <thead>
             <tr>
               <th scope="col" className="num">#</th>

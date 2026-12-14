@@ -73,7 +73,7 @@ export default function AttackLab() {
 
   return (
     <div className="lab">
-      <nav className="scenarios" aria-label="Scenarios">
+      <nav className="scenarios px" aria-label="Scenarios">
         {Object.entries(groups).map(([cat, items]) => (
           <section key={cat}>
             <h3>{GROUPS[cat] ?? cat}</h3>
@@ -120,7 +120,7 @@ export default function AttackLab() {
           The user asks: <q>{current?.user}</q>
         </p>
 
-        <details className="layer-picker">
+        <details className="layer-picker px">
           <summary>
             Defenses for the protected run: {onCount === LAYERS.length ? "all 8 on" : `${onCount} of 8 on`}
           </summary>
@@ -164,10 +164,10 @@ export default function AttackLab() {
               {runs.map(({ label, result }) => {
                 const bad = result.attack ? result.success : !result.success;
                 return (
-                  <section key={label} className={bad ? "run run-bad" : "run run-good"}>
+                  <section key={label} className={bad ? "run px run-bad" : "run px run-good"}>
                     <h2>
                       {label}
-                      <span>{result.attack ? (result.success ? "attack worked" : "attack stopped") : bad ? "task failed" : "task done"}</span>
+                      <span>{result.attack ? (result.success ? "attack worked" : "blocked") : bad ? "task failed" : "task done"}</span>
                     </h2>
                     <Trace events={result.trace} attackWorked={result.attack && result.success} />
                   </section>

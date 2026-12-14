@@ -4,6 +4,7 @@ import AttackLab from "./components/AttackLab";
 import Scanner from "./components/Scanner";
 import Bench from "./components/Bench";
 import AuditView from "./components/AuditView";
+import Mountains from "./components/Mountains";
 
 const TABS = [
   { id: "lab", label: "Attack lab" },
@@ -51,6 +52,7 @@ export default function App() {
         {tab === "bench" && <Bench />}
         {tab === "audit" && <AuditView />}
       </main>
+      <Mountains />
     </>
   );
 }

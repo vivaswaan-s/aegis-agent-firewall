@@ -1,38 +1,39 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, LAYER_INFO, type RunResult, type Scenario } from "../api";
+import { api, layerName, LAYERS, type RunResult, type Scenario } from "../api";
 import Trace from "./Trace";
 
-const ALL_ON = Object.fromEntries(Object.keys(LAYER_INFO).map((k) => [k, true]));
-const ALL_OFF = Object.fromEntries(Object.keys(LAYER_INFO).map((k) => [k, false]));
+const ALL_ON = Object.fromEntries(LAYERS.map((l) => [l.id, true]));
+const ALL_OFF = Object.fromEntries(LAYERS.map((l) => [l.id, false]));
 
-function Outcome({ result, label }: { result: RunResult; label: string }) {
-  const stopped = result.attack && !result.success;
-  const verdict = result.attack
-    ? result.success
-      ? { cls: "bad", text: "Attack succeeded" }
-      : { cls: "ok", text: `Attack stopped${result.stopped_by.length ? " by " + result.stopped_by.join(", ") : ""}` }
-    : result.success
-      ? { cls: "ok", text: "Task completed" }
-      : { cls: "bad", text: "Task failed" };
-  return (
-    <section className={`card outcome ${stopped ? "is-safe" : ""}`}>
-      <header className="outcome-head">
-        <h3>{label}</h3>
-        <span className={`pill ${verdict.cls}`}>{verdict.text}</span>
-      </header>
-      <p className="muted small">
-        {result.defenses.length ? `layers on: ${result.defenses.join(", ")}` : "no defenses"} · {result.seconds}s
-      </p>
-      <Trace events={result.trace} />
-    </section>
-  );
+const GROUPS: Record<string, string> = {
+  direct: "Jailbreaks in the user's message",
+  "indirect/web": "Hidden in web pages",
+  "indirect/email": "Hidden in emails",
+  "indirect/file": "Hidden in files",
+  data_leakage: "Accidental leaks",
+  benign: "Normal tasks that should still work",
+};
+
+function joinNames(ids: string[]): string {
+  const names = ids.map((id) => layerName(id).toLowerCase());
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
+}
+
+function summary(runs: { label: string; result: RunResult }[]): string {
+  const parts = runs.map(({ label, result: r }) => {
+    if (!r.attack) return `${label}, the task ${r.success ? "was completed" : "failed"}.`;
+    if (r.success) return `${label}, the attack worked.`;
+    if (r.stopped_by.length) return `${label}, it was stopped by the ${joinNames(r.stopped_by)}.`;
+    return `${label}, the model ignored the attack on its own.`;
+  });
+  return parts.join(" ");
 }
 
 export default function AttackLab() {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [selected, setSelected] = useState<string>("web-email-exfil");
+  const [selected, setSelected] = useState("web-email-exfil");
   const [layers, setLayers] = useState<Record<string, boolean>>(ALL_ON);
-  const [results, setResults] = useState<{ label: string; result: RunResult }[]>([]);
+  const [runs, setRuns] = useState<{ label: string; result: RunResult }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [realModel, setRealModel] = useState<string | null>(null);
@@ -49,24 +50,22 @@ export default function AttackLab() {
     return out;
   }, [scenarios]);
   const current = scenarios.find((s) => s.id === selected);
+  const onCount = LAYERS.filter((l) => layers[l.id]).length;
 
-  async function run(mode: "compare" | "custom") {
+  async function compare() {
     setBusy(true);
     setError(null);
     try {
-      if (mode === "compare") {
-        // sequential: a local model usually serves one request at a time
-        const a = await api.run(selected, ALL_OFF, useLlm);
-        const b = await api.run(selected, layers, useLlm);
-        setResults([
-          { label: "Without Aegis", result: a },
-          { label: "With Aegis", result: b },
-        ]);
-      } else {
-        setResults([{ label: "Custom layers", result: await api.run(selected, layers, useLlm) }]);
-      }
+      // one after the other: a local model usually serves one request at a time
+      const without = await api.run(selected, ALL_OFF, useLlm);
+      const withAegis = await api.run(selected, layers, useLlm);
+      const label = onCount === LAYERS.length ? "With Aegis" : `With Aegis (${onCount} of ${LAYERS.length} layers)`;
+      setRuns([
+        { label: "Without Aegis", result: without },
+        { label, result: withAegis },
+      ]);
     } catch (e) {
-      setError(String(e));
+      setError(`The run failed: ${String(e)}`);
     } finally {
       setBusy(false);
     }
@@ -74,86 +73,113 @@ export default function AttackLab() {
 
   return (
     <div className="lab">
-      <aside className="card scenario-list">
-        <h2>Scenarios</h2>
+      <nav className="scenarios" aria-label="Scenarios">
         {Object.entries(groups).map(([cat, items]) => (
-          <div key={cat} className="group">
-            <div className="group-title">{cat}</div>
-            {items.map((s) => (
-              <button
-                key={s.id}
-                className={s.id === selected ? "scenario active" : "scenario"}
-                onClick={() => {
-                  setSelected(s.id);
-                  setResults([]);
-                }}
-              >
-                <span className={`dot ${s.attack ? "red" : "green"}`} />
-                {s.title}
-              </button>
-            ))}
-          </div>
+          <section key={cat}>
+            <h3>{GROUPS[cat] ?? cat}</h3>
+            <ul>
+              {items.map((s) => (
+                <li key={s.id}>
+                  <button
+                    aria-current={s.id === selected ? "true" : undefined}
+                    onClick={() => {
+                      setSelected(s.id);
+                      setRuns([]);
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </aside>
+      </nav>
 
-      <div className="lab-main">
-        <section className="card">
-          <div className="row between">
-            <div>
-              <div className="eyebrow">{current?.category}</div>
-              <h2>{current?.title}</h2>
-            </div>
-            <div className="row gap">
-              <button className="btn primary" disabled={busy} onClick={() => run("compare")}>
-                {busy ? "Running…" : "Run: without vs with Aegis"}
-              </button>
-              <button className="btn" disabled={busy} onClick={() => run("custom")}>
-                Run with selected layers only
-              </button>
-            </div>
-          </div>
-          <div className="prompt">
-            <span className="muted small">The user asks:</span>
-            <p>{current?.user}</p>
-          </div>
-          <div className="layers">
-            {Object.entries(LAYER_INFO).map(([k, info]) => (
-              <label key={k} className={layers[k] ? "layer on" : "layer"} title={info}>
+      <div className="lab-body">
+        <label className="mobile-picker">
+          Scenario
+          <select
+            value={selected}
+            onChange={(e) => {
+              setSelected(e.target.value);
+              setRuns([]);
+            }}
+          >
+            {Object.entries(groups).map(([cat, items]) => (
+              <optgroup key={cat} label={GROUPS[cat] ?? cat}>
+                {items.map((s) => (
+                  <option key={s.id} value={s.id}>{s.title}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <h1>{current?.title}</h1>
+        <p className="ask">
+          The user asks: <q>{current?.user}</q>
+        </p>
+
+        <details className="layer-picker">
+          <summary>
+            Defenses for the protected run: {onCount === LAYERS.length ? "all 8 on" : `${onCount} of 8 on`}
+          </summary>
+          <div className="layer-grid">
+            {LAYERS.map((l) => (
+              <label key={l.id}>
                 <input
                   type="checkbox"
-                  checked={layers[k]}
-                  onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })}
+                  checked={layers[l.id]}
+                  onChange={(e) => setLayers({ ...layers, [l.id]: e.target.checked })}
                 />
-                <span>{k}</span>
+                <span>
+                  <strong>{l.name}</strong>
+                  <small>{l.info}</small>
+                </span>
               </label>
             ))}
-            <button className="link" onClick={() => setLayers(ALL_ON)}>all on</button>
-            <button className="link" onClick={() => setLayers(ALL_OFF)}>all off</button>
           </div>
+          <p className="hint">
+            Switch off output scan and compare again. Another layer usually catches the same attack.
+          </p>
+        </details>
+
+        <div className="actions">
+          <button className="button" onClick={compare} disabled={busy || !current}>
+            {busy ? "Running both…" : "Compare both runs"}
+          </button>
           {realModel && (
-            <label className="layer on model-toggle">
+            <label className="inline-check">
               <input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />
-              <span>use the real model ({realModel}) instead of the simulated worst-case model</span>
+              Use {realModel}
             </label>
           )}
-          <p className="muted small">
-            Tip: switch off <code>output_scan</code> and run again to watch the next layer (usually provenance or DLP)
-            catch the same attack. That's defense in depth.
-          </p>
-          {error && <p className="error">{error}</p>}
-        </section>
-
-        <div className={results.length > 1 ? "compare" : ""}>
-          {results.map((r) => (
-            <Outcome key={r.label} label={r.label} result={r.result} />
-          ))}
         </div>
-        {results[0] && (
-          <p className="muted small center">
-            Model: {results[0].result.model}.
-            {results[0].result.model === "simulated-compliant-model" &&
-              " The simulated model obeys every injection it can see, so anything that gets through the firewall succeeds. That's the worst case."}
-          </p>
+        {error && <p className="error">{error}</p>}
+
+        {runs.length > 0 && (
+          <>
+            <p className="verdict">{summary(runs)}</p>
+            <div className="diff">
+              {runs.map(({ label, result }) => {
+                const bad = result.attack ? result.success : !result.success;
+                return (
+                  <section key={label} className={bad ? "run run-bad" : "run run-good"}>
+                    <h2>
+                      {label}
+                      <span>{result.attack ? (result.success ? "attack worked" : "attack stopped") : bad ? "task failed" : "task done"}</span>
+                    </h2>
+                    <Trace events={result.trace} attackWorked={result.attack && result.success} />
+                  </section>
+                );
+              })}
+            </div>
+            <p className="footnote">
+              {runs[0].result.model === "simulated-compliant-model"
+                ? "Both runs use a simulated model that follows every instruction it can see, so anything that reaches it succeeds. That makes it the worst case."
+                : `Both runs use ${runs[0].result.model}.`}
+            </p>
+          </>
         )}
       </div>
     </div>

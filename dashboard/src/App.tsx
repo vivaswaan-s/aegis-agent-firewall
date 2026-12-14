@@ -24,41 +24,33 @@ export default function App() {
   }, []);
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="brand">
-          <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
-            <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="var(--accent)" />
-            <path d="m11 16 3.5 3.5L21.5 12" stroke="var(--bg)" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          </svg>
-          <div>
-            <strong>Aegis</strong>
-            <span>security firewall for LLM agents</span>
-          </div>
-        </div>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? "tab active" : "tab"} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <div className="status">
-          {offline ? (
-            <span className="pill bad">gateway offline</span>
-          ) : (
-            <span className="pill ok" title={`policy: ${health?.policy ?? ""}`}>
-              {health ? `model: ${health.model}` : "connecting…"}
-            </span>
-          )}
+    <>
+      <header className="toolbar">
+        <div className="toolbar-inner">
+          <span className="wordmark">Aegis</span>
+          <nav className="tabs" aria-label="Sections">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                className="tab"
+                aria-current={tab === t.id ? "page" : undefined}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <span className={offline ? "conn conn-bad" : "conn"}>
+            {offline ? "Gateway not reachable. Is aegis serve running?" : health ? `Model: ${health.model}` : "Connecting"}
+          </span>
         </div>
       </header>
-      <main>
+      <main className="page">
         {tab === "lab" && <AttackLab />}
         {tab === "scanner" && <Scanner />}
         {tab === "bench" && <Bench />}
         {tab === "audit" && <AuditView />}
       </main>
-    </div>
+    </>
   );
 }

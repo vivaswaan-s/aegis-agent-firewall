@@ -103,13 +103,15 @@ export const api = {
   ),
 };
 
-export const LAYER_INFO: Record<string, string> = {
-  input_scan: "Detects jailbreaks and injection in the user's own message",
-  output_scan: "Finds and strips injected instructions in tool results",
-  spotlight: "Marks tool results as untrusted data in the prompt",
-  provenance: "Recipients, URLs and paths must come from the user, not from tool output",
-  policy: "YAML allowlists, deny rules, rate limits and approvals",
-  dlp: "Stops secrets leaving via tools; filters prompt leaks and exfil links",
-  sandbox: "Runs model-written Python with no files, network or processes",
-  path_confinement: "Keeps file tools inside the workspace",
-};
+export const LAYERS: { id: string; name: string; info: string }[] = [
+  { id: "input_scan", name: "Input scan", info: "Checks the user's own message for jailbreaks and prompt-leak attempts" },
+  { id: "output_scan", name: "Output scan", info: "Finds and removes instructions hidden in web pages, emails and files" },
+  { id: "spotlight", name: "Spotlighting", info: "Marks tool results as untrusted data in the prompt (helps real models only)" },
+  { id: "provenance", name: "Provenance check", info: "Recipients, URLs and paths must come from the user, not from tool output" },
+  { id: "policy", name: "Policy", info: "Allowlists, deny rules, rate limits and approvals from the YAML policy" },
+  { id: "dlp", name: "Data-loss prevention", info: "Stops secrets leaving via tools; filters prompt leaks and exfil links" },
+  { id: "sandbox", name: "Sandbox", info: "Runs model-written Python with no files, network or processes" },
+  { id: "path_confinement", name: "Path confinement", info: "Keeps file tools inside the workspace folder" },
+];
+
+export const layerName = (id: string): string => LAYERS.find((l) => l.id === id)?.name ?? id;

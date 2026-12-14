@@ -61,6 +61,9 @@ aegis demo --all                # all 22 attacks, before and after
 aegis serve                     # dashboard at http://127.0.0.1:8000
 ```
 
+If Windows blocks `aegis.exe` (some company or school laptops only allow signed programs), use
+`python -m aegis` instead: `python -m aegis demo`, `python -m aegis serve` and so on. It's the same program.
+
 `aegis demo` runs against a **simulated model that obeys every injection it sees**. That's the worst case:
 anything that gets past the firewall succeeds. To try a real model, install [Ollama](https://ollama.com):
 
